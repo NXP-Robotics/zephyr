@@ -56,6 +56,7 @@ zephyr_library_sources_ifdef(CONFIG_ENTROPY_STM32_RNG entropy_stm32.c)
 zephyr_library_sources_ifdef(CONFIG_ENTROPY_SY1XX_TRNG entropy_sy1xx_trng.c)
 zephyr_library_sources_ifdef(CONFIG_ENTROPY_TELINK_B91_TRNG entropy_b91_trng.c)
 zephyr_library_sources_ifdef(CONFIG_ENTROPY_VIRTIO entropy_virtio.c)
+zephyr_library_sources_ifdef(CONFIG_ENTROPY_VIRTIO_DEV entropy_virtio_dev.c)
 zephyr_library_sources_ifdef(CONFIG_ENTROPY_WCH_RNG entropy_wch.c)
 # zephyr-keep-sorted-stop
 

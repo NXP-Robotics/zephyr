@@ -1,0 +1,10 @@
+# SPDX-FileCopyrightText: Copyright The Zephyr Project Contributors
+# SPDX-License-Identifier: Apache-2.0
+
+description: |
+  Device role virtio entropy device (ID 4), filled from sys_csrand_get().
+  Child of a device role virtio device, e.g. zephyr,virtio-rproc-vdev.
+
+compatible: "virtio,entropy-device"
+
+include: base.yaml

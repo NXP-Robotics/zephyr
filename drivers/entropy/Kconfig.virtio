@@ -9,3 +9,14 @@ config ENTROPY_VIRTIO
 	default y
 	help
 	  Enable driver for the VIRTIO Entropy device.
+
+config ENTROPY_VIRTIO_DEV
+	bool "Device role virtio entropy device"
+	default y
+	depends on DT_HAS_VIRTIO_ENTROPY_DEVICE_ENABLED
+	depends on VIRTIO_DEVICE_ROLE
+	depends on CSPRNG_ENABLED || TEST_CSPRNG_GENERATOR
+	help
+	  Serve a virtio entropy device that fills the buffers of the driver
+	  from sys_csrand_get(). The driver credits this data as entropy:
+	  TEST_CSPRNG_GENERATOR, which is not random, is for tests only.

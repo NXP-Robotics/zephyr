@@ -51,6 +51,7 @@ config VIRTIO_RPROC
 	select MBOX
 	select VIRTIO_DEVICE_ROLE
 	imply CACHE_MANAGEMENT if DCACHE
+	imply ENTROPY_GENERATOR if DT_HAS_VIRTIO_ENTROPY_DEVICE_ENABLED
 	help
 	  Serve the virtio devices of zephyr,virtio-rproc nodes to a
 	  remoteproc host such as Linux: resource table, vrings in shared
