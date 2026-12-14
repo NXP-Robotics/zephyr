@@ -1,0 +1,19 @@
+# SPDX-FileCopyrightText: Copyright The Zephyr Project Contributors
+# SPDX-License-Identifier: Apache-2.0
+
+description: |
+  Device role virtio network device (ID 1), registered as an Ethernet
+  interface. Child of a device role virtio device, e.g.
+  zephyr,virtio-rproc-vdev. The Zephyr side of the link uses
+  local-mac-address or zephyr,random-mac-address; the driver gets
+  driver-mac-address through the config space.
+
+compatible: "virtio,net-device"
+
+include: ethernet-controller.yaml
+
+properties:
+  driver-mac-address:
+    type: uint8-array
+    required: true
+    description: MAC address offered to the driver in the config space.

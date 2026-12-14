@@ -22,3 +22,12 @@ config ETH_VIRTIO_NET_RX_BUFFERS
 	default 4
 
 endif
+
+config ETH_VIRTIO_NET_DEV
+	bool "Device role virtio network device"
+	default y
+	depends on DT_HAS_VIRTIO_NET_DEVICE_ENABLED
+	depends on VIRTIO_DEVICE_ROLE
+	help
+	  Serve a virtio network device to a driver through a device role
+	  virtio transport and register it as an Ethernet interface.
