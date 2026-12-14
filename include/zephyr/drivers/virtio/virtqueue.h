@@ -40,6 +40,10 @@ extern "C" {
  * used in virtq_desc::flags, makes descriptor device writeable
  */
 #define VIRTQ_DESC_F_WRITE 2
+/**
+ * used in virtq_desc::flags, buffer holds a table of descriptors
+ */
+#define VIRTQ_DESC_F_INDIRECT 4
 
 /**
  * @brief virtqueue descriptor
@@ -272,6 +276,174 @@ void virtq_add_free_desc(struct virtq *v, uint16_t desc_idx);
  * @return 0 or error code on failure
  */
 int virtq_get_free_desc(struct virtq *v, uint16_t *desc_idx, k_timeout_t timeout);
+
+/**
+ * @brief cache maintenance hook of a device role virtqueue
+ *
+ * @param addr start of the ring memory range
+ * @param len length of the range in bytes
+ */
+typedef void (*virtq_dev_cache_fn)(void *addr, size_t len);
+
+/**
+ * @brief device role virtqueue
+ *
+ * Device side view of a split virtqueue whose rings are owned and written by
+ * an untrusted driver. All driver written fields are read once and validated.
+ * Buffer addresses are handed out raw; translating and range checking them is
+ * up to the caller. VIRTIO_RING_F_EVENT_IDX, VIRTIO_RING_F_INDIRECT_DESC and
+ * packed rings are not supported. The functions are not reentrant per queue.
+ */
+struct virtq_dev {
+	/**
+	 * size of virtqueue
+	 */
+	uint16_t num;
+	/**
+	 * descriptor table
+	 */
+	struct virtq_desc *desc;
+	/**
+	 * available ring
+	 */
+	struct virtq_avail *avail;
+	/**
+	 * used ring
+	 */
+	struct virtq_used *used;
+	/**
+	 * available ring index of the next chain to take
+	 */
+	uint16_t last_avail_idx;
+	/**
+	 * used ring index the device wrote last
+	 */
+	uint16_t used_idx;
+	/**
+	 * optional, called before reading driver written ring memory
+	 */
+	virtq_dev_cache_fn invalidate;
+	/**
+	 * optional, called after writing ring memory the driver reads
+	 */
+	virtq_dev_cache_fn flush;
+};
+
+/**
+ * @brief initializes a device role virtqueue on existing rings
+ *
+ * The ring memory is neither allocated nor cleared. Both indexes start at
+ * zero, as on a freshly reset ring. Cache hooks can be set after this call.
+ *
+ * @param vq virtqueue to be initialized
+ * @param num size of the virtqueue, a power of two no greater than 32768
+ * @param desc descriptor table, 16 byte aligned
+ * @param avail available ring, 2 byte aligned
+ * @param used used ring, 4 byte aligned
+ * @return 0 or -EINVAL on invalid size or alignment
+ */
+int virtq_dev_init(struct virtq_dev *vq, size_t num, struct virtq_desc *desc,
+		   struct virtq_avail *avail, struct virtq_used *used);
+
+/**
+ * @brief initializes a device role virtqueue on rings in the legacy layout
+ *
+ * Descriptor table at @p ring, available ring right after it, used ring at the
+ * next multiple of @p align (see spec 2.7.2), as used by remoteproc.
+ *
+ * @param vq virtqueue to be initialized
+ * @param ring start of the ring memory
+ * @param num size of the virtqueue
+ * @param align alignment of the used ring, a power of two of at least 4
+ * @return 0 or -EINVAL, see virtq_dev_init()
+ */
+int virtq_dev_init_ring(struct virtq_dev *vq, void *ring, size_t num, size_t align);
+
+/**
+ * @brief one buffer of a descriptor chain, as taken by virtq_dev_get_chain()
+ */
+struct virtq_dev_seg {
+	/** buffer address as written by the driver */
+	uint64_t addr;
+	/** buffer length, never 0 */
+	uint32_t len;
+	/** the device writes the buffer (@ref VIRTQ_DESC_F_WRITE) */
+	bool is_write;
+};
+
+/**
+ * @brief takes the next available descriptor chain and lists its buffers
+ *
+ * Descriptors of length 0 are skipped. A chain is bad if a descriptor index
+ * is out of range, the chain loops, uses an indirect descriptor, has a
+ * device readable buffer after a device writable one or has more than
+ * @p max_segs buffers. A bad chain is taken: the caller returns it with
+ * virtq_dev_add_used().
+ *
+ * @param vq virtqueue it operates on
+ * @param head where the index of the chain head is stored
+ * @param segs where the buffers are stored
+ * @param max_segs size of @p segs
+ * @return number of buffers, -EAGAIN if no chain is available, -EBADMSG for a
+ * bad chain, -EIO if the driver corrupted the ring (available index moved by
+ * more than the queue size or head index out of range); nothing is taken then
+ */
+int virtq_dev_get_chain(struct virtq_dev *vq, uint16_t *head, struct virtq_dev_seg *segs,
+			uint16_t max_segs);
+
+/**
+ * @brief puts the chain taken last back, so the next virtq_dev_get_chain()
+ * returns it again
+ *
+ * @param vq virtqueue it operates on
+ */
+void virtq_dev_unget_avail(struct virtq_dev *vq);
+
+/**
+ * @brief returns a descriptor chain to the driver
+ *
+ * @param vq virtqueue it operates on
+ * @param head index of the chain head
+ * @param len number of bytes written to the chain
+ * @return 0 or -EINVAL if @p head is out of range
+ */
+int virtq_dev_add_used(struct virtq_dev *vq, uint16_t head, uint32_t len);
+
+/**
+ * @brief checks whether the driver wants a notification about used chains
+ *
+ * Must be called after virtq_dev_add_used().
+ *
+ * @param vq virtqueue it operates on
+ * @return false if the driver set VIRTQ_AVAIL_F_NO_INTERRUPT
+ */
+bool virtq_dev_notification_needed(struct virtq_dev *vq);
+
+/**
+ * @brief asks the driver to send or to suppress available buffer notifications
+ *
+ * Clears or sets VIRTQ_USED_F_NO_NOTIFY. After enabling, the available
+ * index is checked again, since the driver may have added a chain while it
+ * still saw notifications suppressed.
+ *
+ * @param vq virtqueue it operates on
+ * @param enable true to request notifications
+ * @return true if notifications were enabled and a chain is available
+ */
+bool virtq_dev_set_notify(struct virtq_dev *vq, bool enable);
+
+/**
+ * @brief checks whether the used index in the ring is not the one the device
+ * wrote last
+ *
+ * Right after initialization this means the rings are stale (not reset by the
+ * driver); later it means the driver reset the rings, unless the device had
+ * returned a multiple of 65536 chains.
+ *
+ * @param vq virtqueue it operates on
+ * @return true if the used index differs from virtq_dev::used_idx
+ */
+bool virtq_dev_used_idx_changed(struct virtq_dev *vq);
 
 /**
  * @}

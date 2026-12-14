@@ -34,3 +34,12 @@ config HEAP_MEM_POOL_ADD_SIZE_VIRTIO
 	  Set the size of the heap memory pool for VIRTIO.
 
 endif # VIRTIO
+
+config VIRTIO_DEVICE_ROLE
+	bool "Device role of virtio"
+	help
+	  Enable the device role: the virtq_dev_* functions, which serve
+	  split virtqueues from the device side on rings set up by a
+	  driver, and the transports and function drivers of the
+	  virtio_dev API, which depend on this option. Independent of
+	  VIRTIO, which provides the driver role.
