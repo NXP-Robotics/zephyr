@@ -1,0 +1,47 @@
+# SPDX-FileCopyrightText: Copyright The Zephyr Project Contributors
+# SPDX-License-Identifier: Apache-2.0
+
+description: |
+  Virtio devices served to a remoteproc host, such as Linux, through a
+  resource table: the host places the vrings in shared memory and both
+  sides notify through a mailbox. Each child node with compatible
+  zephyr,virtio-rproc-vdev is one vdev entry of the table.
+
+compatible: "zephyr,virtio-rproc"
+
+include: base.yaml
+
+properties:
+  mboxes:
+    required: true
+    description: Mailbox channels to and from the host.
+
+  mbox-names:
+    required: true
+    description: Must be "tx" and "rx".
+
+  memory-region:
+    type: phandle
+    required: true
+    description: |
+      Shared memory window every vring the host places must lie in.
+      Addresses written by the host are used as local addresses.
+
+  resource-table:
+    type: phandle
+    required: true
+    description: Memory region the resource table is published in.
+
+  notify-id-shift:
+    type: int
+    description: |
+      The host sends the notify id of a vring in its mailbox messages,
+      shifted left by this number of bits (16 for Linux imx_rproc). A
+      notification then wakes only the vdev of that vring. Without it,
+      every notification wakes every vdev.
+
+  "#address-cells":
+    const: 1
+
+  "#size-cells":
+    const: 0

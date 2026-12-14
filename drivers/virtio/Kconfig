@@ -43,3 +43,72 @@ config VIRTIO_DEVICE_ROLE
 	  driver, and the transports and function drivers of the
 	  virtio_dev API, which depend on this option. Independent of
 	  VIRTIO, which provides the driver role.
+
+config VIRTIO_RPROC
+	bool "Device role transport for a remoteproc host"
+	default y
+	depends on DT_HAS_ZEPHYR_VIRTIO_RPROC_ENABLED
+	select MBOX
+	select VIRTIO_DEVICE_ROLE
+	imply CACHE_MANAGEMENT if DCACHE
+	help
+	  Serve the virtio devices of zephyr,virtio-rproc nodes to a
+	  remoteproc host such as Linux: resource table, vrings in shared
+	  memory and mailbox notifications.
+
+if VIRTIO_RPROC
+
+module = VIRTIO_RPROC
+module-str = VIRTIO_RPROC
+source "subsys/logging/Kconfig.template.log_config"
+
+config VIRTIO_RPROC_CACHE_MAINTENANCE
+	bool "Cache maintenance on the shared memory"
+	default y
+	depends on CACHE_MANAGEMENT && DCACHE
+	help
+	  Flush and invalidate the vrings, the resource table and the
+	  buffers around each access, and lay out the vrings on cache line
+	  boundaries. Needed when the shared memory is cached on this core.
+	  Not needed when it is mapped non-cacheable, for example with
+	  zephyr,memory-attr = <DT_MEM_ARM(ATTR_MPU_RAM_NOCACHE)>.
+
+config VIRTIO_RPROC_INIT_PRIORITY
+	int "Init priority of the vdev devices"
+	default 40
+	help
+	  POST_KERNEL priority of the vdev devices; their function drivers
+	  describe the devices at a later priority.
+
+config VIRTIO_RPROC_PUBLISH_PRIORITY
+	int "Priority of publishing the resource table"
+	default 99
+	help
+	  APPLICATION level priority at which the resource table is built
+	  from the descriptions and the vdev threads start. Devices served
+	  by the application are described at an earlier priority.
+
+config VIRTIO_RPROC_POLL_PERIOD_MS
+	int "Status poll period in milliseconds"
+	default 100
+	range 1 60000
+	help
+	  The host writes the device status without notifying. Each vdev
+	  thread reads it on every notification, and at this period, so a
+	  reset that is not followed by a notification is noticed within
+	  one period.
+
+config VIRTIO_RPROC_STACK_SIZE
+	int "Stack size of the vdev threads"
+	default 4096
+	help
+	  The callbacks of the function drivers run on these stacks.
+
+config VIRTIO_RPROC_MAX_QUEUES
+	int "Most virtqueues of one vdev"
+	default 2
+	range 1 255
+	help
+	  Size of the per vdev virtqueue arrays.
+
+endif # VIRTIO_RPROC

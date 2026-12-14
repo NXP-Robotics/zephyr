@@ -1,0 +1,35 @@
+# SPDX-FileCopyrightText: Copyright The Zephyr Project Contributors
+# SPDX-License-Identifier: Apache-2.0
+
+description: |
+  One vdev of a zephyr,virtio-rproc node. The function driver is the child
+  node, or the application for a vdev without one.
+
+compatible: "zephyr,virtio-rproc-vdev"
+
+include: base.yaml
+
+properties:
+  reg:
+    required: true
+    description: Index of the vdev in the resource table, as the host expects it.
+
+  memory-region:
+    type: phandle
+    description: |
+      Region every buffer address taken from a descriptor must lie in.
+      Without it the vdev accepts no buffers and only a raw vdev can be
+      described.
+
+  zephyr,priority:
+    type: int
+    default: 8
+    description: Priority of the thread serving the vdev.
+
+  vring-align:
+    type: array
+    description: |
+      Alignment of the used ring of each vring in the legacy layout the host
+      uses, as written to the resource table; the last value applies to the
+      remaining vrings. Default: the data cache line size but at least 16
+      with CONFIG_VIRTIO_RPROC_CACHE_MAINTENANCE, else 16.
