@@ -1,0 +1,35 @@
+/*
+ * SPDX-FileCopyrightText: Copyright The Zephyr Project Contributors
+ *
+ * SPDX-License-Identifier: Apache-2.0
+ */
+
+/* The test plays the remoteproc host on the first megabyte of ISRAM */
+
+#include "../virtio_rproc.dtsi"
+
+/* QEMU networking over SLIP without a host interface, see prj.conf */
+&eth0 {
+	status = "disabled";
+};
+
+/ {
+	chosen {
+		zephyr,uart-pipe = &uart1;
+	};
+
+	shm: memory@31000000 {
+		compatible = "mmio-sram";
+		reg = <0x31000000 0x100000>;
+	};
+
+	rsc_table: memory@310f0000 {
+		compatible = "mmio-sram";
+		reg = <0x310f0000 0x1000>;
+	};
+
+	pool: memory@31080000 {
+		compatible = "mmio-sram";
+		reg = <0x31080000 0x80000>;
+	};
+};

@@ -1,0 +1,53 @@
+/*
+ * SPDX-FileCopyrightText: Copyright The Zephyr Project Contributors
+ *
+ * SPDX-License-Identifier: Apache-2.0
+ */
+
+/* The vdevs the test serves; the board overlay defines shm, pool and rsc_table */
+
+/ {
+	fake_mbox: mbox {
+		compatible = "vnd,mbox";
+		#mbox-cells = <1>;
+	};
+
+	virtio-rproc {
+		compatible = "zephyr,virtio-rproc";
+		mboxes = <&fake_mbox 1>, <&fake_mbox 2>;
+		mbox-names = "tx", "rx";
+		memory-region = <&shm>;
+		resource-table = <&rsc_table>;
+		notify-id-shift = <0>;
+		#address-cells = <1>;
+		#size-cells = <0>;
+
+		vdev0: vdev@0 {
+			compatible = "zephyr,virtio-rproc-vdev";
+			reg = <0>;
+		};
+
+		vdev1: vdev@1 {
+			compatible = "zephyr,virtio-rproc-vdev";
+			reg = <1>;
+			memory-region = <&pool>;
+
+			rng {
+				compatible = "virtio,entropy-device";
+			};
+		};
+
+		vdev2: vdev@2 {
+			compatible = "zephyr,virtio-rproc-vdev";
+			reg = <2>;
+			memory-region = <&pool>;
+			vring-align = <64>;
+
+			net {
+				compatible = "virtio,net-device";
+				local-mac-address = [02 00 00 00 00 02];
+				driver-mac-address = [02 00 00 00 00 01];
+			};
+		};
+	};
+};
