@@ -1,0 +1,18 @@
+sample:
+  description: Virtio rpmsg and network devices served to a remoteproc host
+  name: Virtio devices over the remoteproc resource table
+common:
+  build_only: true
+  platform_allow:
+    - mr_navq95b/mimx9596/m7
+    - mr_navq95b/mimx9596/m7/flash
+  integration_platforms:
+    - mr_navq95b/mimx9596/m7/flash
+  tags:
+    - virtio
+    - openamp
+tests:
+  sample.drivers.virtio.rproc_device: {}
+  sample.drivers.virtio.rproc_device.link_test:
+    extra_args:
+      - EXTRA_CONF_FILE=overlay-link-test.conf

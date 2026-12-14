@@ -1,0 +1,27 @@
+# SPDX-FileCopyrightText: Copyright The Zephyr Project Contributors
+# SPDX-License-Identifier: Apache-2.0
+
+mainmenu "Virtio devices for a remoteproc host"
+
+config RPROC_DEVICE_RPMSG_CLIENT_MSG_COUNT
+	int "Messages answered by the rpmsg client sample endpoint"
+	default 100
+	range 0 2147483647
+	help
+	  The rpmsg-client-sample endpoint answers this many messages and is
+	  then destroyed. 0 keeps answering without limit.
+
+config RPROC_DEVICE_RPMSGFS
+	bool "Mount the Linux /tmp directory over rpmsg"
+	depends on FILE_SYSTEM_RPMSGFS
+	help
+	  Mount /tmp of the rpmsgfs server on the host at /rpmsgfs once rpmsg
+	  is ready. The mount waits for the server without a bound. After a
+	  driver reset stops rpmsg, a file operation waiting for its reply
+	  fails with -ETIMEDOUT after FILE_SYSTEM_RPMSGFS_TIMEOUT_MS, and
+	  later ones fail at once.
+
+configdefault FILE_SYSTEM_RPMSGFS_TIMEOUT_MS
+	default 5000 if RPROC_DEVICE_RPMSGFS
+
+source "Kconfig.zephyr"

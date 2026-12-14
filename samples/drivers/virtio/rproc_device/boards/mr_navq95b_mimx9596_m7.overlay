@@ -1,0 +1,107 @@
+/*
+ * SPDX-FileCopyrightText: Copyright The Zephyr Project Contributors
+ *
+ * SPDX-License-Identifier: Apache-2.0
+ */
+
+/*
+ * MR-NAVQ95B Cortex-M7, Linux on the Cortex-A55 attaches through imx_rproc.
+ * Reserved regions of the Linux devicetree, all inside the shared window
+ * 0x88000000 + 0x500000:
+ *   vdev0: vdev0vring0/1 at 0x88000000/0x88008000, buffers in vdevbuffer
+ *          at 0x88020000
+ *   vdev1: vdev1vring0/1 at 0x88010000/0x88018000
+ *   vdev2: vdev2vring0/1 at 0x88120000/0x88128000
+ *   one restricted DMA pool at 0x88300000 (2 MiB) for the buffers of
+ *   vdev1 and vdev2
+ *   resource table at 0x88220000 (Linux reads up to 1 KiB)
+ * Each vring region is 32 KiB.
+ *
+ * vdev0 is rpmsg and vdev1 the network device. With RPROC_DEVICE_ENTROPY
+ * (the link test) vdev1 is the entropy test device and the network device
+ * moves to vdev2.
+ *
+ * The shared window is mapped non-cacheable, so neither the transport nor
+ * OpenAMP maintains the cache. ARMv7-M MPU regions are a power of two in
+ * size and aligned to it: the MPU driver rounds the 5 MiB window up to one
+ * 8 MiB region 0x88000000-0x887fffff, whose last 3 MiB are not used here.
+ *
+ * Thread priorities, control before bulk: rpmsg (5), threads that wait for
+ * rpmsg replies (6, the shell of the link test), the network device (7),
+ * the entropy device (8) and network applications.
+ */
+
+#include <zephyr/dt-bindings/memory-attr/memory-attr-arm.h>
+
+/ {
+	shmem: memory@88000000 {
+		compatible = "zephyr,memory-region", "mmio-sram";
+		reg = <0x88000000 0x500000>;
+		zephyr,memory-region = "SHMEM";
+		zephyr,memory-attr = <DT_MEM_ARM(ATTR_MPU_RAM_NOCACHE)>;
+	};
+
+	rsc_table: memory@88220000 {
+		compatible = "mmio-sram";
+		reg = <0x88220000 0x1000>;
+	};
+
+	/* restricted-dma-pool shared by vdev1 and vdev2 in the Linux devicetree */
+	virtio_pool: memory@88300000 {
+		compatible = "mmio-sram";
+		reg = <0x88300000 0x200000>;
+	};
+
+	virtio-rproc {
+		compatible = "zephyr,virtio-rproc";
+		mboxes = <&mu7 1>, <&mu7 1>;
+		mbox-names = "tx", "rx";
+		memory-region = <&shmem>;
+		resource-table = <&rsc_table>;
+		/* imx_rproc sends the notify id in the upper half of the word */
+		notify-id-shift = <16>;
+		#address-cells = <1>;
+		#size-cells = <0>;
+
+		/* rpmsg, served by the application */
+		vdev0: vdev@0 {
+			compatible = "zephyr,virtio-rproc-vdev";
+			reg = <0>;
+			zephyr,priority = <5>;
+		};
+
+#ifdef RPROC_DEVICE_ENTROPY
+#define VNET_VDEV 2
+		vdev@1 {
+			compatible = "zephyr,virtio-rproc-vdev";
+			reg = <1>;
+			memory-region = <&virtio_pool>;
+
+			rng {
+				compatible = "virtio,entropy-device";
+			};
+		};
+#else
+#define VNET_VDEV 1
+#endif
+
+		vdev@VNET_VDEV {
+			compatible = "zephyr,virtio-rproc-vdev";
+			reg = <VNET_VDEV>;
+			memory-region = <&virtio_pool>;
+			zephyr,priority = <7>;
+			/* keeps the used rings off the cache lines of the avail rings */
+			vring-align = <64>;
+
+			vnet: net {
+				compatible = "virtio,net-device";
+				local-mac-address = [02 00 00 95 00 02];
+				driver-mac-address = [02 00 00 95 00 01];
+			};
+		};
+	};
+};
+
+&mu7 {
+	status = "okay";
+};
